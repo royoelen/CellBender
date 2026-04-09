@@ -1,0 +1,125 @@
+BootStrap: docker
+From: nvidia/cuda:12.9.0-cudnn-devel-ubuntu24.04
+
+# labels visible upon inspect
+%labels
+    Maintainer Stephen Fleming
+    CellBender_version 0.3.2
+    Ubuntu_version 24.04
+    CUDA_version 12.9.0
+    Image_Version v1.0
+    Conda_Version Anaconda3-2025.12-2-Linux-x86_64
+    Repository https://github.com/broadinstitute/CellBender
+
+# help message
+%help
+    This will run cellbender, use --nv and have nvidia-container-cli available on the host to make sure you can run with GPU acceleration (https://docs.sylabs.io/guides/latest/user-guide/gpu.html)
+
+# run tensorqtl
+%apprun cellbender
+    exec /opt/anaconda3/envs/cellbender/bin/cellbender "${@}"
+
+# run tensorqtl
+%runscript
+    exec /opt/anaconda3/envs/cellbender/bin/cellbender "${@}"
+
+# install instructions
+%post
+    #####################
+    # Software versions #
+    #####################
+    export PYTHON_VERSION=3.7
+    export CELLBENDER_VERSION=0.3.2
+    export CONDA_VERSION=Anaconda3-2025.12-2-Linux-x86_64
+
+
+    ##############
+    # fix locale #
+    ##############
+    apt-get update
+    # install locales
+    apt-get install -y --no-install-recommends \
+        locales
+    # Configure default locale
+    echo "en_US.UTF-8 UTF-8" >> /etc/locale.gen
+    locale-gen en_US.utf8
+    /usr/sbin/update-locale LANG=en_US.UTF-8
+    export LC_ALL=en_US.UTF-8
+    export LANG=en_US.UTF-8
+
+
+    ###############################
+    # Install python dependencies #
+    ###############################
+    apt-get update
+    # install system libraries R and Python will depend on
+    apt-get install -y --no-install-recommends \
+        software-properties-common \
+        dirmngr \
+        wget \
+        apt-transport-https \
+        build-essential \
+        cmake \
+        curl \
+        libboost-all-dev \
+        libbz2-dev \
+        libcurl3-dev \
+        liblzma-dev \
+        libncurses5-dev \
+        libssl-dev \
+        sudo \
+        unzip \
+        wget \
+        zlib1g-dev \
+        gcc-11 \
+        gcc-13 \
+        git
+    
+  
+    # install conda
+    wget https://repo.anaconda.com/archive/${CONDA_VERSION}.sh
+    bash ${CONDA_VERSION}.sh -b -p /opt/anaconda3
+    chmod +x /opt/anaconda3
+    ln -s /opt/anaconda3/bin/conda /usr/local/bin/conda
+    ln -s /opt/anaconda3/bin/pip /usr/local/bin/pip
+    ln -s /opt/anaconda3/bin/python /usr/local/bin/python
+    rm ${CONDA_VERSION}.sh
+    # accept TOS
+    /usr/local/bin/conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+    /usr/local/bin/conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
+    # run init
+    /usr/local/bin/conda init bash
+    # do an init
+    bash -c " \
+        source /opt/anaconda3/etc/profile.d/conda.sh
+    "
+
+
+    ######################
+    # Install cellbender #
+    ######################
+    # install tensorqtl dependencies
+    # cd /opt
+    # python3 -m venv venv
+    # . /opt/venv/bin/activate
+    bash -c "
+        /usr/local/bin/conda create -n cellbender python=${PYTHON_VERSION} -y
+        # upgrade setup tools
+        /opt/anaconda3/envs/cellbender/bin/pip install --upgrade pip setuptools
+        # install other libraries
+        /usr/local/bin/conda install -c anaconda pytables
+        /opt/anaconda3/envs/cellbender/bin/pip install torch
+        # finally install tensorqtl version
+        # pip install cellbender==${CELLBENDER_VERSION}
+        # or install the dev version from the master branch
+        /opt/anaconda3/envs/cellbender/bin/pip install --no-cache-dir -U git+https://github.com/broadinstitute/CellBender.git@v${CELLBENDER_VERSION}
+
+    "
+    # symlink cellbender to /usr/local/bin
+    ln -s /opt/anaconda3/envs/cellbender/bin/cellbender /usr/local/bin/cellbender
+
+    ###########
+    # cleanup #
+    ###########
+    apt-get clean
+    apt-get autoremove -y
