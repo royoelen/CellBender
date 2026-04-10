@@ -117,6 +117,11 @@ From: nvidia/cuda:12.9.0-cudnn-devel-ubuntu24.04
     "
     # symlink cellbender to /usr/local/bin
     ln -s /opt/anaconda3/envs/cellbender/bin/cellbender /usr/local/bin/cellbender
+    # and overwrite the python and pip for the ones in this environment
+    unlink /usr/local/bin/pip
+    unlink /usr/local/bin/python
+    ln -s /opt/anaconda3/envs/cellbender/bin/pip /usr/local/bin/pip
+    ln -s /opt/anaconda3/envs/cellbender/bin/python /usr/local/bin/python
 
     ###########
     # cleanup #
